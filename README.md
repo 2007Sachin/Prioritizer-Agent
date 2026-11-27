@@ -1,80 +1,78 @@
-# FeatureFlow-AI 🚀
+# FeatureFlow AI
 
-> **An automated roadmap engine that turns raw user feedback into a prioritized strategy using AI-driven RICE scoring.**
+Turns raw user feedback into a RICE-scored, prioritized roadmap, so the next thing to build is a ranked list instead of a gut call.
 
-![Dashboard Preview](public/screenshots/dashboard.png)
+**Live demo:** [prioritizer-agent.vercel.app](https://prioritizer-agent.vercel.app) (runs on sample data)
 
-## 1. The Automated Workflow
-The core of FeatureFlow-AI is a "set it and forget it" pipeline that autonomously processes feedback.
+![Roadmap dashboard](public/screenshots/dashboard.png)
 
-![n8n Workflow](public/screenshots/n8n_workflow.png)
+## Problem
 
-**How it works:**
-1.  **Ingestion:** The system receives raw user feedback (via Tally Form webhook or API).
-2.  **AI Reasoning:** A **Google Gemini Agent** analyzes the unstructured text to intelligently extract the "Feature Name" and categorize it (e.g., "Feature", "Bug").
-3.  **RICE Scoring:** The agent mathematically calculates a value score based on:
-    *   **Reach:** User impact radius.
-    *   **Impact:** Conversion/Retention value.
-    *   **Confidence:** Clarity of the request.
-    *   **Effort:** Estimated complexity.
-4.  **Storage:** THe structured, scored data is inserted directly into **Supabase**.
+Feature requests arrive as free text across forms, chat and support tickets. Sorting them by hand in a spreadsheet is slow, and without a shared scoring model prioritization falls back to whoever argues loudest.
 
-## 2. Tech Stack
-*   **Frontend:** React + Vite + Tailwind CSS (Glassmorphism UI)
-*   **Visualization:** Recharts (Scatter Plot Matrix)
-*   **Backend:** Supabase (PostgreSQL)
-*   **Automation:** n8n (Workflow Orchestration)
-*   **AI Model:** Google Gemini Pro (Logic & Scoring)
+## Approach
 
-## 3. Problem Statement
-Product Managers are drowning in unstructured feedback from sources like Slack, Email, and Support tickets.
-*   **The "Gut Feel" Trap:** Without data, prioritization is often based on instinct rather than value.
-*   **Manual Overload:** Organizing hundreds of requests into spreadsheets is slow and error-prone.
-*   **Bad Decisions:** Important features get lost in the noise, leading to inefficient roadmaps.
+Score every request the same way, automatically, the moment it arrives, and put the result where a PM already plans: a value-vs-effort matrix and a status board.
 
-## 4. The Solution
-FeatureFlow-AI eliminates the noise by autonomously triaging every request.
-
-### Strategy Matrix (Scatter Plot)
-The dashboard visualizes the **ROI** of your roadmap.
-*   **Value vs. Effort:** Features are plotted to reveal "Quick Wins" (High RICE Score, Low Effort).
-*   **Focus Areas:** Easily identify time sinks (Low Value, High Effort) to avoid.
-
-### Kanban Board
-![Kanban Board](public/screenshots/kanban.png)
-*   **Lifecycle Management:** visually manage features from **New 📥** to **Planned 🗓️** to **In Progress 🚀**.
-*   **Context Aware:** "New" items are auto-sorted by their AI-generated RICE score.
-
-## 5. Database Schema
-Reliable data storage using Postgres via Supabase.
-
-![Supabase Grid](public/screenshots/supabase_grid.png)
-
-**`feature_requests` Table:**
-| Column | Type | Description |
-| :--- | :--- | :--- |
-| `id` | `int8` | Unique ID |
-| `raw_feedback` | `text` | Original user input |
-| `feature_name` | `text` | AI-extracted title |
-| `final_rice_score` | `float` | Calculated priority score |
-| `effort_score` | `int` | AI-estimated effort (1-10) |
-| `status` | `text` | Lifecycle stage |
-
-## 6. Setup Instructions
-
-### Frontend
-1.  **Install Dependencies:**
-    ```bash
-    npm install
-    ```
-2.  **Run Development Server:**
-    ```bash
-    npm run dev
-    ```
-
-### Environment
-Create a `.env` file with your Supabase credentials:
-```env
-VITE_SUPABASE_URL=your_project_url
-VITE_SUPABASE_ANON_KEY=your_anon_key
+```mermaid
+flowchart LR
+    A[Feedback form / webhook] --> B[n8n workflow]
+    B --> C[Gemini agent<br/>extract feature + category]
+    C --> D[RICE scoring<br/>Reach, Impact, Confidence, Effort]
+    D --> E[(Supabase<br/>feature_requests)]
+    E --> F[React dashboard<br/>matrix + Kanban]
 ```
+
+1. **Ingest:** a Tally form or API call sends raw feedback to an n8n webhook.
+2. **Understand:** a Gemini agent names the feature and tags it (feature, bug, and so on).
+3. **Score:** the agent estimates Reach, Impact, Confidence and Effort and computes a RICE score.
+4. **Store:** the structured row is written to Supabase.
+5. **Decide:** the dashboard plots score against effort and sorts the "New" column by score.
+
+![n8n workflow](public/screenshots/n8n_workflow.png)
+
+## What the dashboard shows
+
+- **Strategy matrix:** RICE score vs. effort. Top-left is quick wins; bottom-right is the work to question.
+- **Feature board:** New, Planned and In Progress columns. New items are ordered by RICE score.
+
+![Kanban board](public/screenshots/kanban.png)
+
+## Data model
+
+`feature_requests` (see `setup_db.sql`):
+
+| Column | Type | Notes |
+| --- | --- | --- |
+| `id` | serial | Primary key |
+| `feature_name` | text | Extracted by the agent |
+| `final_rice_score` | integer | Computed priority |
+| `effort_score` | integer | Agent estimate, 1 to 10 |
+| `status` | text | New, Planned, In Progress |
+| `category` | text | Feature, UX, Backend, and so on |
+
+![Supabase table](public/screenshots/supabase_grid.png)
+
+## Tech stack
+
+React, Vite, Tailwind CSS, Recharts · Supabase (Postgres) · n8n · Google Gemini
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env   # add your Supabase URL and anon key
+npm run dev
+```
+
+| Variable | Purpose |
+| --- | --- |
+| `VITE_SUPABASE_URL` | Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anon (public) key |
+
+Run `setup_db.sql` in the Supabase SQL editor to create the table with sample rows.
+
+## Product notes
+
+- RICE was chosen over a single "AI priority" number because each input can be inspected and challenged in a review.
+- The public demo uses bundled sample data and status changes stay in the browser, so it can be shared without exposing a database.
